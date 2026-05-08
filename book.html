@@ -1,0 +1,300 @@
+{% extends 'base.html' %}
+{% block title %}Book Ticket{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:2rem">
+    <div class="page-header">
+        <h1><i class="fas fa-ticket-alt"></i> Book Ticket</h1>
+        <p>Fill in passenger details and select your seats</p>
+    </div>
+
+    <!-- Train Summary -->
+    <div class="booking-summary">
+        <h3><i class="fas fa-train" style="color:var(--orange)"></i> {{ train.train_name }} (#{{ train.train_number }})</h3>
+        <div class="summary-row"><span class="label">Route</span><span class="value">{{ train.source }} → {{ train.destination }}</span></div>
+        <div class="summary-row"><span class="label">Departure</span><span class="value">{{ train.departure_time }}</span></div>
+        <div class="summary-row"><span class="label">Arrival</span><span class="value">{{ train.arrival_time }}</span></div>
+        <div class="summary-row"><span class="label">Journey Date</span><span class="value">{{ journey_date }}</span></div>
+    </div>
+
+    <form method="POST" action="{{ url_for('book_ticket') }}" id="booking-form">
+        <input type="hidden" name="train_id" value="{{ train.id }}">
+        <input type="hidden" name="journey_date" value="{{ journey_date }}">
+
+        <!-- Class Selection -->
+        <div class="card" style="margin-bottom:1.5rem">
+            <div class="card-header"><i class="fas fa-couch"></i><h3>Select Class</h3></div>
+            <div class="form-group">
+                <select name="travel_class" id="travel_class" class="form-control" onchange="onClassChange(this)">
+                    {% if train.sleeper_total > 0 %}<option value="Sleeper" data-fare="{{ train.sleeper_fare }}" {% if travel_class=='Sleeper' %}selected{% endif %}>Sleeper — ₹{{ train.sleeper_fare }}</option>{% endif %}
+                    {% if train.ac_total > 0 %}<option value="AC" data-fare="{{ train.ac_fare }}" {% if travel_class=='AC' %}selected{% endif %}>AC — ₹{{ train.ac_fare }}</option>{% endif %}
+                    {% if train.general_total > 0 %}<option value="General" data-fare="{{ train.general_fare }}" {% if travel_class=='General' %}selected{% endif %}>General — ₹{{ train.general_fare }}</option>{% endif %}
+                </select>
+            </div>
+        </div>
+
+        <!-- Passengers -->
+        <div class="card" style="margin-bottom:1.5rem">
+            <div class="card-header"><i class="fas fa-users"></i><h3>Passenger Details & Seat Selection</h3>
+                <button type="button" class="btn btn-sm btn-outline" onclick="addPassenger()" style="margin-left:auto"><i class="fas fa-plus"></i> Add</button>
+            </div>
+            <div id="passengers-container">
+                <div class="passenger-block" data-index="0">
+                    <h4><i class="fas fa-user"></i> Passenger 1</h4>
+                    <div class="form-row">
+                        <div class="form-group"><label>Full Name</label><input type="text" name="passenger_name[]" class="form-control" required placeholder="Enter name"></div>
+                        <div class="form-group"><label>Age</label><input type="number" name="passenger_age[]" class="form-control" required min="1" max="120" placeholder="Age"></div>
+                    </div>
+                    <div class="form-group"><label>Gender</label><select name="passenger_gender[]" class="form-control" required><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label><i class="fas fa-train" style="color:var(--orange);font-size:.8rem"></i> Bogey (Coach)</label>
+                            <select name="passenger_bogey[]" class="form-control bogey-select" required onchange="onBogeyChange(this)">
+                                <option value="">-- Select Bogey --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label><i class="fas fa-chair" style="color:var(--accent);font-size:.8rem"></i> Seat Number</label>
+                            <select name="passenger_seat[]" class="form-control seat-select" required>
+                                <option value="">-- Select Seat --</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Seat Map Legend -->
+        <div class="card" style="margin-bottom:1.5rem">
+            <div class="card-header"><i class="fas fa-map"></i><h3>Seat Map</h3></div>
+            <div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:1rem;font-size:.85rem">
+                <span><span class="seat-legend-box available"></span> Available</span>
+                <span><span class="seat-legend-box booked"></span> Booked</span>
+                <span><span class="seat-legend-box selected"></span> Selected by you</span>
+            </div>
+            <div id="seat-map-container">
+                <p style="color:var(--text-muted);font-size:.9rem">Select a bogey above to view the seat map.</p>
+            </div>
+        </div>
+
+        <!-- Fare Summary -->
+        <div class="card" style="margin-bottom:1.5rem">
+            <div class="card-header"><i class="fas fa-rupee-sign"></i><h3>Fare Summary</h3></div>
+            {% set default_fare = train.sleeper_fare if travel_class == 'Sleeper' else (train.ac_fare if travel_class == 'AC' else train.general_fare) %}
+            <div class="summary-row"><span class="label">Fare per passenger</span><span class="value" id="per-fare" data-fare="{{ default_fare }}">₹{{ default_fare }}</span></div>
+            <div class="summary-row" style="font-size:1.2rem;padding-top:1rem;border-top:1px solid var(--glass-border)"><span class="label" style="font-weight:600">Total Fare</span><span class="value" id="total-fare" style="color:var(--green)">₹{{ default_fare }}</span></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" style="padding:16px"><i class="fas fa-credit-card"></i> Proceed to Payment</button>
+    </form>
+</div>
+
+{% block scripts %}
+<style>
+.seat-legend-box { display:inline-block; width:16px; height:16px; border-radius:3px; vertical-align:middle; margin-right:4px; }
+.seat-legend-box.available { background:rgba(79,109,245,.2); border:1px solid var(--accent); }
+.seat-legend-box.booked { background:rgba(239,68,68,.25); border:1px solid var(--red); }
+.seat-legend-box.selected { background:rgba(34,197,94,.3); border:1px solid var(--green); }
+.seat-map-bogey { margin-bottom:1.5rem; }
+.seat-map-bogey h5 { color:var(--orange); margin-bottom:.5rem; font-size:.9rem; display:flex; align-items:center; gap:6px; }
+.seat-grid { display:grid; grid-template-columns:repeat(auto-fill, 42px); gap:6px; }
+.seat-cell { width:42px; height:36px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+    font-size:.75rem; font-weight:600; cursor:pointer; transition:var(--transition); border:1px solid var(--glass-border);
+    background:rgba(79,109,245,.1); color:var(--accent); }
+.seat-cell:hover:not(.seat-booked) { border-color:var(--accent); background:rgba(79,109,245,.25); transform:scale(1.05); }
+.seat-cell.seat-booked { background:rgba(239,68,68,.2); color:var(--red); border-color:rgba(239,68,68,.3); cursor:not-allowed; opacity:.6; }
+.seat-cell.seat-selected { background:rgba(34,197,94,.25); color:var(--green); border-color:var(--green); box-shadow:0 0 8px rgba(34,197,94,.3); }
+</style>
+<script>
+// Seat data from server
+let bogeyData = {{ bogeys | tojson }};
+let bookedSeats = {{ booked_seats | tojson }};
+let selectedSeats = {}; // passengerIndex -> {bogey, seat}
+
+const trainId = {{ train.id }};
+const journeyDate = '{{ journey_date }}';
+
+document.addEventListener('DOMContentLoaded', () => {
+    populateBogeySelects();
+    renderSeatMap();
+    updateFare();
+});
+
+function populateBogeySelects() {
+    document.querySelectorAll('.bogey-select').forEach(sel => {
+        const current = sel.value;
+        // Keep the placeholder
+        sel.innerHTML = '<option value="">-- Select Bogey --</option>';
+        bogeyData.forEach(b => {
+            const opt = document.createElement('option');
+            opt.value = b.name;
+            opt.textContent = `${b.name} (${b.seats} seats)`;
+            if (b.name === current) opt.selected = true;
+            sel.appendChild(opt);
+        });
+    });
+}
+
+function onBogeyChange(sel) {
+    const block = sel.closest('.passenger-block');
+    const idx = block.dataset.index;
+    const bogey = sel.value;
+    const seatSel = block.querySelector('.seat-select');
+    seatSel.innerHTML = '<option value="">-- Select Seat --</option>';
+
+    if (!bogey) return;
+
+    const bogeyInfo = bogeyData.find(b => b.name === bogey);
+    if (!bogeyInfo) return;
+
+    const bookedInBogey = bookedSeats.filter(s => s.bogey === bogey).map(s => s.seat);
+    // Also get seats selected by other passengers in this booking
+    const othersSelected = Object.entries(selectedSeats)
+        .filter(([k,v]) => k !== String(idx) && v.bogey === bogey)
+        .map(([k,v]) => v.seat);
+
+    for (let s = 1; s <= bogeyInfo.seats; s++) {
+        const seatNum = String(s);
+        if (bookedInBogey.includes(seatNum) || othersSelected.includes(seatNum)) continue;
+        const opt = document.createElement('option');
+        opt.value = seatNum;
+        opt.textContent = `Seat ${seatNum}`;
+        seatSel.appendChild(opt);
+    }
+
+    // Clear previous selection for this passenger
+    if (selectedSeats[idx]) delete selectedSeats[idx];
+    renderSeatMap();
+}
+
+function onSeatSelect(seatSel) {
+    const block = seatSel.closest('.passenger-block');
+    const idx = block.dataset.index;
+    const bogey = block.querySelector('.bogey-select').value;
+    const seat = seatSel.value;
+
+    if (bogey && seat) {
+        selectedSeats[idx] = {bogey, seat};
+    } else if (selectedSeats[idx]) {
+        delete selectedSeats[idx];
+    }
+    renderSeatMap();
+}
+
+// Attach change listeners to seat selects
+document.addEventListener('change', e => {
+    if (e.target.classList.contains('seat-select')) onSeatSelect(e.target);
+});
+
+function onClassChange(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    const fare = opt.dataset.fare;
+    const el = document.getElementById('per-fare');
+    el.textContent = '₹' + fare;
+    el.dataset.fare = fare;
+    updateFare();
+
+    const travelClass = sel.value;
+    // Fetch new bogey/seat config
+    fetch(`/api/booked-seats?train_id=${trainId}&date=${journeyDate}&travel_class=${travelClass}`)
+        .then(r => r.json())
+        .then(data => {
+            bogeyData = data.bogeys;
+            bookedSeats = data.booked;
+            selectedSeats = {};
+            populateBogeySelects();
+            // Reset seat selects
+            document.querySelectorAll('.seat-select').forEach(s => {
+                s.innerHTML = '<option value="">-- Select Seat --</option>';
+            });
+            document.querySelectorAll('.bogey-select').forEach(s => { s.value = ''; });
+            renderSeatMap();
+        });
+}
+
+function renderSeatMap() {
+    const container = document.getElementById('seat-map-container');
+    if (!bogeyData.length) {
+        container.innerHTML = '<p style="color:var(--text-muted)">No seat data available.</p>';
+        return;
+    }
+
+    const selectedSet = new Set(Object.values(selectedSeats).map(s => `${s.bogey}-${s.seat}`));
+    const bookedSet = new Set(bookedSeats.map(s => `${s.bogey}-${s.seat}`));
+
+    let html = '';
+    bogeyData.forEach(b => {
+        html += `<div class="seat-map-bogey">
+            <h5><i class="fas fa-subway"></i> Coach ${b.name} <small style="color:var(--text-muted);font-weight:400">(${b.seats} seats)</small></h5>
+            <div class="seat-grid">`;
+        for (let s = 1; s <= b.seats; s++) {
+            const key = `${b.name}-${s}`;
+            let cls = 'seat-cell';
+            if (bookedSet.has(key)) cls += ' seat-booked';
+            else if (selectedSet.has(key)) cls += ' seat-selected';
+            html += `<div class="${cls}" title="Coach ${b.name}, Seat ${s}">${s}</div>`;
+        }
+        html += `</div></div>`;
+    });
+    container.innerHTML = html;
+}
+
+// Passenger management
+let passengerCount = 1;
+function addPassenger() {
+    if (passengerCount >= 6) { alert('Maximum 6 passengers per booking'); return; }
+    const idx = passengerCount;
+    passengerCount++;
+    const container = document.getElementById('passengers-container');
+    const div = document.createElement('div');
+    div.className = 'passenger-block';
+    div.dataset.index = idx;
+    div.innerHTML = `<button type="button" class="remove-passenger" onclick="removePassenger(this)"><i class="fas fa-times"></i></button>
+        <h4><i class="fas fa-user"></i> Passenger ${passengerCount}</h4>
+        <div class="form-row"><div class="form-group"><label>Full Name</label><input type="text" name="passenger_name[]" class="form-control" required placeholder="Enter name"></div>
+        <div class="form-group"><label>Age</label><input type="number" name="passenger_age[]" class="form-control" required min="1" max="120" placeholder="Age"></div></div>
+        <div class="form-group"><label>Gender</label><select name="passenger_gender[]" class="form-control" required><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
+        <div class="form-row">
+            <div class="form-group">
+                <label><i class="fas fa-train" style="color:var(--orange);font-size:.8rem"></i> Bogey (Coach)</label>
+                <select name="passenger_bogey[]" class="form-control bogey-select" required onchange="onBogeyChange(this)">
+                    <option value="">-- Select Bogey --</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label><i class="fas fa-chair" style="color:var(--accent);font-size:.8rem"></i> Seat Number</label>
+                <select name="passenger_seat[]" class="form-control seat-select" required>
+                    <option value="">-- Select Seat --</option>
+                </select>
+            </div>
+        </div>`;
+    container.appendChild(div);
+    populateBogeySelects();
+    updateFare();
+}
+
+function removePassenger(btn) {
+    const block = btn.closest('.passenger-block');
+    const idx = block.dataset.index;
+    if (selectedSeats[idx]) delete selectedSeats[idx];
+    block.remove();
+    passengerCount--;
+    // Re-number
+    document.querySelectorAll('.passenger-block h4').forEach((h, i) => {
+        h.innerHTML = `<i class="fas fa-user"></i> Passenger ${i + 1}`;
+    });
+    updateFare();
+    renderSeatMap();
+}
+
+function updateFare() {
+    const el = document.getElementById('per-fare');
+    if (!el) return;
+    const fare = parseFloat(el.dataset.fare);
+    const totalEl = document.getElementById('total-fare');
+    if (totalEl) {
+        totalEl.textContent = '₹' + (fare * passengerCount).toFixed(2);
+    }
+}
+</script>
+{% endblock %}
+{% endblock %}

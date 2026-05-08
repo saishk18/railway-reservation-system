@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block title %}My Bookings{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:2rem">
+    <div class="page-header">
+        <h1><i class="fas fa-ticket-alt"></i> My Bookings</h1>
+        <p>View and manage all your train bookings</p>
+    </div>
+
+    <!-- Cancellation Guidelines -->
+    <div class="card" style="margin-bottom:2rem; background:rgba(239,68,68,.05); border-left:4px solid var(--red)">
+        <h3 style="color:var(--red); margin-bottom:.5rem"><i class="fas fa-exclamation-circle"></i> Ticket Cancellation Policy</h3>
+        <ul style="font-size:.9rem; color:var(--text-muted); margin-left:1.5rem">
+            <li><strong>> 24 hours</strong> before departure: <strong>10% deduction</strong> (90% Refund)</li>
+            <li><strong>12 - 24 hours</strong> before departure: <strong>50% deduction</strong> (50% Refund)</li>
+            <li><strong>< 12 hours</strong> before departure: <strong>100% deduction</strong> (No Refund)</li>
+        </ul>
+    </div>
+
+    {% if bookings %}
+    {% for b in bookings %}
+    <div class="card train-card">
+        <div class="train-header">
+            <div>
+                <div class="train-name">{{ b.train_name }}</div>
+                <div class="train-number">#{{ b.train_number }} • PNR: <strong style="color:var(--orange);letter-spacing:1px">{{ b.pnr }}</strong></div>
+            </div>
+            {% if b.status == 'Cancelled' and b.cancelled_by == 'admin' %}
+            <span class="status-badge status-cancelled" style="background:rgba(239, 68, 68, 0.1); color:var(--red); border:1px solid var(--red);">CANCELLED BY ADMIN</span>
+            {% else %}
+            <span class="status-badge status-{{ b.status|lower }}">{{ b.status }}</span>
+            {% endif %}
+        </div>
+        <div class="train-route">
+            <div class="train-station"><div class="time">{{ b.departure_time }}</div><div class="city">{{ b.source }}</div></div>
+            <div class="train-line"></div>
+            <div class="train-station"><div class="time">{{ b.arrival_time }}</div><div class="city">{{ b.destination }}</div></div>
+        </div>
+        <div style="display:flex;gap:2rem;flex-wrap:wrap;margin-bottom:1rem;font-size:.9rem">
+            <span><i class="fas fa-calendar" style="color:var(--accent)"></i> {{ b.journey_date.strftime('%d %b %Y') }}</span>
+            <span><i class="fas fa-couch" style="color:var(--accent)"></i> {{ b.class }}</span>
+            <span><i class="fas fa-users" style="color:var(--accent)"></i> {{ b.num_passengers }} Passenger(s)</span>
+            <span><i class="fas fa-rupee-sign" style="color:var(--green)"></i> ₹{{ "%.2f"|format(b.total_fare|float) }}</span>
+        </div>
+        <div class="train-actions">
+            <a href="{{ url_for('booking_confirmation', booking_id=b.id) }}" class="btn btn-outline btn-sm"><i class="fas fa-eye"></i> View</a>
+            {% if b.status == 'Confirmed' %}
+            <button type="button" class="btn btn-danger btn-sm" style="margin-left:.5rem" id="cancel-btn-{{ b.id }}" onclick="confirmCancellation({{ b.id }}, '{{ b.pnr }}')">
+                <i class="fas fa-times"></i> Cancel
+            </button>
+            {% else %}
+            <button type="button" class="btn btn-outline btn-sm" style="margin-left:.5rem; opacity:0.5; cursor:not-allowed" disabled>
+                <i class="fas fa-ban"></i> Ticket already cancelled
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="card" style="text-align:center;padding:3rem">
+        <i class="fas fa-ticket-alt" style="font-size:3rem;color:var(--text-muted);margin-bottom:1rem"></i>
+        <h3>No Bookings Yet</h3>
+        <p style="color:var(--text-muted);margin-bottom:1.5rem">Start by searching for a train</p>
+        <a href="{{ url_for('search') }}" class="btn btn-primary"><i class="fas fa-search"></i> Search Trains</a>
+    </div>
+    {% endif %}
+</div>
+<!-- Custom Cancellation Modal -->
+<div class="custom-modal-backdrop" id="cancel-modal">
+    <div class="custom-modal">
+        <div class="custom-modal-header">
+            <i class="fas fa-exclamation-triangle"></i>
+            <h3>Cancel Ticket</h3>
+        </div>
+        <div class="custom-modal-body">
+            <div class="custom-modal-row"><span class="custom-modal-label">PNR Number</span><span class="custom-modal-value" id="cm-pnr" style="color:var(--orange);letter-spacing:1px;font-weight:700"></span></div>
+            <div class="custom-modal-row"><span class="custom-modal-label">Train</span><span class="custom-modal-value" id="cm-train"></span></div>
+            <div class="custom-modal-row"><span class="custom-modal-label">Current Status</span><span class="custom-modal-value" style="color:var(--green)">Confirmed</span></div>
+            
+            <div class="custom-modal-passengers">
+                <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.5rem"><i class="fas fa-users"></i> Passenger Details</div>
+                <ul id="cm-passengers"></ul>
+            </div>
+
+            <div style="margin-top:1.5rem; border-top:1px dashed var(--glass-border); padding-top:1rem">
+                <div class="custom-modal-row"><span class="custom-modal-label">Total Fare Paid</span><span class="custom-modal-value">₹<span id="cm-total"></span></span></div>
+                <div class="custom-modal-row"><span class="custom-modal-label" style="color:var(--red)">Cancellation Deduction</span><span class="custom-modal-value" style="color:var(--red)">- ₹<span id="cm-deduction"></span></span></div>
+                <div class="custom-modal-row" style="font-size:1.1rem; margin-top:0.5rem"><span class="custom-modal-label" style="color:var(--text);font-weight:600">Final Refund Amount</span><span class="custom-modal-value" style="color:var(--green);font-size:1.3rem">₹<span id="cm-refund"></span></span></div>
+            </div>
+            
+            <p style="text-align:center;color:var(--text-muted);margin-top:1.5rem;font-size:0.9rem">Are you sure you want to cancel this ticket?</p>
+        </div>
+        <div class="custom-modal-footer">
+            <button class="custom-modal-btn btn-cancel-keep" onclick="closeCancelModal()">Keep Booking</button>
+            <button class="custom-modal-btn btn-cancel-confirm" id="cm-confirm-btn" onclick="executeCancellation()"><i class="fas fa-times"></i> Confirm Cancel</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let activeCancelBookingId = null;
+
+function confirmCancellation(bookingId, pnr) {
+    const btn = document.getElementById('cancel-btn-' + bookingId);
+    const originalText = btn.innerHTML;
+    
+    // Show loading state so user knows it's working
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Please wait...';
+    btn.disabled = true;
+
+    fetch('/api/calculate-refund/' + bookingId)
+        .then(r => r.json())
+        .then(data => {
+            // Restore button
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+            
+            // Populate Modal
+            activeCancelBookingId = bookingId;
+            document.getElementById('cm-pnr').textContent = pnr;
+            document.getElementById('cm-train').textContent = `${data.train_name} (#${data.train_number})`;
+            document.getElementById('cm-total').textContent = data.total_fare.toFixed(2);
+            document.getElementById('cm-deduction').textContent = data.deduction.toFixed(2);
+            document.getElementById('cm-refund').textContent = data.refund_amount.toFixed(2);
+            
+            const passUl = document.getElementById('cm-passengers');
+            passUl.innerHTML = '';
+            data.passengers.forEach(p => {
+                passUl.innerHTML += `<li><span>${p.name}</span><span><span style="color:var(--accent)">${p.bogey_number}</span> - <span style="color:var(--orange)">${p.seat_number}</span></span></li>`;
+            });
+
+            // Show Modal
+            document.getElementById('cancel-modal').classList.add('active');
+            document.body.style.overflow = 'hidden'; // Prevent scrolling
+        })
+        .catch(err => {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+            alert('Error fetching details. Please try again.');
+        });
+}
+
+function closeCancelModal() {
+    document.getElementById('cancel-modal').classList.remove('active');
+    document.body.style.overflow = '';
+    activeCancelBookingId = null;
+}
+
+function executeCancellation() {
+    if (!activeCancelBookingId) return;
+    
+    const confirmBtn = document.getElementById('cm-confirm-btn');
+    confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Canceling...';
+    confirmBtn.disabled = true;
+    document.querySelector('.btn-cancel-keep').disabled = true;
+    
+    // Programmatically submit via POST
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/cancel/' + activeCancelBookingId;
+    document.body.appendChild(form);
+    form.submit();
+}
+</script>
+{% endblock %}

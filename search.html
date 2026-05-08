@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Search Trains{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:2rem">
+    <div class="page-header">
+        <h1><i class="fas fa-search"></i> Search Trains</h1>
+        <p>Find trains between any two stations</p>
+    </div>
+    <div class="search-section">
+        <form onsubmit="searchTrains(event)" class="search-form">
+            <div class="form-group">
+                <label for="source"><i class="fas fa-map-marker-alt" style="color:var(--green)"></i> From Station</label>
+                <select id="source" class="form-control" required>
+                    <option value="">Select source city</option>
+                    {% for st in stations %}
+                    <option value="{{ st.city }}">{{ st.city }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="destination"><i class="fas fa-map-marker-alt" style="color:var(--red)"></i> To Station</label>
+                <select id="destination" class="form-control" required>
+                    <option value="">Select destination city</option>
+                    {% for st in stations %}
+                    <option value="{{ st.city }}">{{ st.city }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="journey_date"><i class="fas fa-calendar" style="color:var(--accent)"></i> Journey Date</label>
+                <input type="date" id="journey_date" class="form-control" required>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Search</button>
+        </form>
+    </div>
+    <div id="search-results"></div>
+</div>
+{% endblock %}

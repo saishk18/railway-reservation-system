@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Manage Trains{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:2rem">
+    <div class="admin-header">
+        <h1><i class="fas fa-train"></i> Manage Trains</h1>
+        <p style="color:var(--text-muted)"><a href="{{ url_for('admin_dashboard') }}">← Dashboard</a></p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('add-modal')" style="margin-bottom:1.5rem"><i class="fas fa-plus"></i> Add New Train</button>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Train #</th><th>Name</th><th>Route</th><th>Time</th><th>Sleeper</th><th>AC</th><th>General</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for t in trains %}
+            <tr>
+                <td style="font-weight:600;color:var(--orange)">{{ t.train_number }}</td>
+                <td>{{ t.train_name }}</td>
+                <td>{{ t.source_name }} → {{ t.destination_name }}</td>
+                <td>{{ t.departure_time }} - {{ t.arrival_time }}</td>
+                <td>{{ t.sleeper_total }} / ₹{{ t.sleeper_fare }}</td>
+                <td>{{ t.ac_total }} / ₹{{ t.ac_fare }}</td>
+                <td>{{ t.general_total }} / ₹{{ t.general_fare }}</td>
+                <td><span class="status-badge {{ 'status-confirmed' if t.is_active else 'status-cancelled' }}">{{ 'Active' if t.is_active else 'Inactive' }}</span></td>
+                <td style="white-space:nowrap">
+                    <button class="btn btn-sm btn-outline" onclick="openModal('edit-{{ t.id }}')"><i class="fas fa-edit"></i></button>
+                    <button class="btn btn-sm btn-danger" onclick="confirmDelete({{ t.id }})"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>
+            <!-- Edit Modal -->
+            <div class="modal-overlay" id="edit-{{ t.id }}">
+                <div class="modal">
+                    <h3><i class="fas fa-edit" style="color:var(--accent)"></i> Edit Train #{{ t.train_number }}</h3>
+                    <form method="POST" action="{{ url_for('admin_update_train', train_id=t.id) }}">
+                        <div class="form-row"><div class="form-group"><label>Train Name</label><input name="train_name" class="form-control" value="{{ t.train_name }}" required></div><div class="form-group"><label>Days</label><input name="days_of_operation" class="form-control" value="{{ t.days_of_operation }}"></div></div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Source Station</label>
+                                <select name="source_id" class="form-control" required>
+                                    {% for s in stations %}
+                                    <option value="{{ s.id }}" {{ 'selected' if s.id == t.source_id }}>{{ s.city }} - {{ s.station_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Destination Station</label>
+                                <select name="destination_id" class="form-control" required>
+                                    {% for s in stations %}
+                                    <option value="{{ s.id }}" {{ 'selected' if s.id == t.destination_id }}>{{ s.city }} - {{ s.station_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row"><div class="form-group"><label>Departure</label><input type="time" name="departure_time" class="form-control" value="{{ t.departure_time }}" required></div><div class="form-group"><label>Arrival</label><input type="time" name="arrival_time" class="form-control" value="{{ t.arrival_time }}" required></div></div>
+                        <div class="form-row"><div class="form-group"><label>Sleeper Coaches</label><input type="number" name="sleeper_coaches" class="form-control" value="{{ t.sleeper_coaches }}"></div><div class="form-group"><label>Seats/Coach</label><input type="number" name="sleeper_seats_per_coach" class="form-control" value="{{ t.sleeper_seats_per_coach }}"></div><div class="form-group"><label>Fare (₹)</label><input type="number" step="0.01" name="sleeper_fare" class="form-control" value="{{ t.sleeper_fare }}"></div></div>
+                        <div class="form-row"><div class="form-group"><label>AC Coaches</label><input type="number" name="ac_coaches" class="form-control" value="{{ t.ac_coaches }}"></div><div class="form-group"><label>Seats/Coach</label><input type="number" name="ac_seats_per_coach" class="form-control" value="{{ t.ac_seats_per_coach }}"></div><div class="form-group"><label>Fare (₹)</label><input type="number" step="0.01" name="ac_fare" class="form-control" value="{{ t.ac_fare }}"></div></div>
+                        <div class="form-row"><div class="form-group"><label>General Coaches</label><input type="number" name="general_coaches" class="form-control" value="{{ t.general_coaches }}"></div><div class="form-group"><label>Seats/Coach</label><input type="number" name="general_seats_per_coach" class="form-control" value="{{ t.general_seats_per_coach }}"></div><div class="form-group"><label>Fare (₹)</label><input type="number" step="0.01" name="general_fare" class="form-control" value="{{ t.general_fare }}"></div></div>
+                        <div class="form-group"><label><input type="checkbox" name="is_active" {{ 'checked' if t.is_active }}> Active</label></div>
+                        <div style="display:flex;gap:1rem"><button type="submit" class="btn btn-primary">Save Changes</button><button type="button" class="btn btn-outline" onclick="closeModal('edit-{{ t.id }}')">Cancel</button></div>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal-overlay" id="delete-modal">
+    <div class="modal" style="max-width:500px">
+        <h3 style="color:var(--red);border-bottom:1px solid var(--border);padding-bottom:0.5rem;margin-bottom:1rem">
+            <i class="fas fa-trash-alt"></i> Confirm Deletion
+        </h3>
+        <div id="delete-modal-content">
+            <!-- Dynamic Content -->
+            <div style="text-align:center;padding:2rem"><i class="fas fa-spinner fa-spin fa-2x"></i></div>
+        </div>
+        <form id="delete-form" method="POST" style="margin-top:1.5rem;display:flex;gap:1rem">
+            <input type="hidden" name="action" id="delete-action" value="delete">
+            <button type="submit" class="btn btn-danger" id="confirm-delete-btn" style="flex:1">Confirm Delete</button>
+            <button type="button" class="btn btn-outline" onclick="closeModal('delete-modal')" style="flex:1">Keep Train</button>
+        </form>
+    </div>
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="add-modal">
+    <div class="modal">
+        <h3><i class="fas fa-plus-circle" style="color:var(--green)"></i> Add New Train</h3>
+        <form method="POST" action="{{ url_for('admin_add_train') }}">
+            <div class="form-row"><div class="form-group"><label>Train Number</label><input name="train_number" class="form-control" placeholder="e.g. 12345" required></div><div class="form-group"><label>Train Name</label><input name="train_name" class="form-control" placeholder="e.g. Express" required></div></div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Source Station</label>
+                    <select name="source_id" class="form-control" required>
+                        <option value="">-- Select Source --</option>
+                        {% for s in stations %}
+                        <option value="{{ s.id }}">{{ s.city }} - {{ s.station_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Destination Station</label>
+                    <select name="destination_id" class="form-control" required>
+                        <option value="">-- Select Destination --</option>
+                        {% for s in stations %}
+                        <option value="{{ s.id }}">{{ s.city }} - {{ s.station_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-row"><div class="form-group"><label>Departure Time</label><input type="time" name="departure_time" class="form-control" required></div><div class="form-group"><label>Arrival Time</label><input type="time" name="arrival_time" class="form-control" required></div></div>
+            <div class="form-row"><div class="form-group"><label>Sleeper Coaches</label><input type="number" name="sleeper_coaches" class="form-control" value="5"></div><div class="form-group"><label>Seats/Coach</label><input type="number" name="sleeper_seats_per_coach" class="form-control" value="72"></div><div class="form-group"><label>Fare (₹)</label><input type="number" step="0.01" name="sleeper_fare" class="form-control" value="500"></div></div>
+            <div class="form-row"><div class="form-group"><label>AC Coaches</label><input type="number" name="ac_coaches" class="form-control" value="2"></div><div class="form-group"><label>Seats/Coach</label><input type="number" name="ac_seats_per_coach" class="form-control" value="48"></div><div class="form-group"><label>Fare (₹)</label><input type="number" step="0.01" name="ac_fare" class="form-control" value="1200"></div></div>
+            <div class="form-row"><div class="form-group"><label>General Coaches</label><input type="number" name="general_coaches" class="form-control" value="3"></div><div class="form-group"><label>Seats/Coach</label><input type="number" name="general_seats_per_coach" class="form-control" value="90"></div><div class="form-group"><label>Fare (₹)</label><input type="number" step="0.01" name="general_fare" class="form-control" value="250"></div></div>
+            <div class="form-group"><label>Days of Operation</label><input name="days_of_operation" class="form-control" value="Daily"></div>
+            <div style="display:flex;gap:1rem"><button type="submit" class="btn btn-primary">Add Train</button><button type="button" class="btn btn-outline" onclick="closeModal('add-modal')">Cancel</button></div>
+        </form>
+    </div>
+</div>
+{% endblock %}

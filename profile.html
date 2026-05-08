@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:2rem">
+    <div class="profile-card card">
+        <div class="profile-avatar">{{ user.full_name[0]|upper }}</div>
+        <div class="profile-info">
+            <h2>{{ user.full_name }}</h2>
+            <p>@{{ user.username }}</p>
+        </div>
+        <div class="profile-details">
+            <div class="profile-row"><span class="label"><i class="fas fa-envelope"></i> Email</span><span class="value">{{ user.email }}</span></div>
+            <div class="profile-row"><span class="label"><i class="fas fa-phone"></i> Phone</span><span class="value">{{ user.phone or 'Not provided' }}</span></div>
+            <div class="profile-row"><span class="label"><i class="fas fa-calendar"></i> Member Since</span><span class="value">{{ user.created_at.strftime('%d %B %Y') }}</span></div>
+        </div>
+        <div style="display:flex;gap:1rem;margin-top:1.5rem;flex-wrap:wrap">
+            <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-sm" style="flex:1"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+            <a href="{{ url_for('my_bookings') }}" class="btn btn-outline btn-sm" style="flex:1"><i class="fas fa-ticket-alt"></i> My Bookings</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

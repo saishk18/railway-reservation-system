@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Booking Confirmation{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:2rem">
+    <div class="confirm-card card">
+        <div class="confirm-header">
+            <i class="fas fa-check-circle"></i>
+            <h2>Booking Confirmed</h2>
+            <p>Your ticket has been booked successfully</p>
+        </div>
+
+        <div class="pnr-display">
+            <div class="label">PNR Number</div>
+            <div class="pnr">{{ booking.pnr }}</div>
+        </div>
+
+        <div class="confirm-details">
+            <div class="confirm-field"><div class="label">Train</div><div class="value">{{ booking.train_name }}</div></div>
+            <div class="confirm-field"><div class="label">Train Number</div><div class="value">#{{ booking.train_number }}</div></div>
+            <div class="confirm-field"><div class="label">From</div><div class="value">{{ booking.source }} ({{ booking.departure_time }})</div></div>
+            <div class="confirm-field"><div class="label">To</div><div class="value">{{ booking.destination }} ({{ booking.arrival_time }})</div></div>
+            <div class="confirm-field"><div class="label">Journey Date</div><div class="value">{{ booking.journey_date.strftime('%d %B %Y') }}</div></div>
+            <div class="confirm-field"><div class="label">Class</div><div class="value">{{ booking.class }}</div></div>
+            <div class="confirm-field"><div class="label">Passengers</div><div class="value">{{ booking.num_passengers }}</div></div>
+            <div class="confirm-field"><div class="label">Total Fare</div><div class="value" style="color:var(--green);font-size:1.2rem">₹{{ "%.2f"|format(booking.total_fare|float) }}</div></div>
+        </div>
+
+        {% if passengers %}
+        <h4 style="margin:1.5rem 0 1rem;display:flex;align-items:center;gap:8px"><i class="fas fa-users" style="color:var(--accent)"></i> Passenger Details</h4>
+        <div class="table-wrapper">
+            <table>
+                <thead><tr><th>#</th><th>Name</th><th>Age</th><th>Gender</th><th>Bogey</th><th>Seat</th></tr></thead>
+                <tbody>
+                {% for p in passengers %}
+                <tr><td>{{ loop.index }}</td><td>{{ p.name }}</td><td>{{ p.age }}</td><td>{{ p.gender }}</td><td style="color:var(--accent);font-weight:600">{{ p.bogey_number }}</td><td style="color:var(--orange);font-weight:600">{{ p.seat_number }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if payment %}
+        <div style="margin-top:1.5rem;padding:1rem;background:var(--glass);border-radius:var(--radius-sm)">
+            <div class="summary-row"><span class="label">Transaction ID</span><span class="value">{{ payment.transaction_id }}</span></div>
+            <div class="summary-row"><span class="label">Payment Status</span><span class="value" style="color:var(--green)">{{ payment.payment_status }}</span></div>
+        </div>
+        {% endif %}
+
+        <div style="display:flex;gap:1rem;margin-top:1.5rem;flex-wrap:wrap">
+            {% if booking.status == 'Cancelled' %}
+            <div style="width:100%; text-align:center; padding:1rem; background:rgba(239,68,68,0.1); border-radius:var(--radius-sm); color:var(--red); font-size:0.9rem; margin-bottom:1rem">
+                {% if booking.cancelled_by == 'admin' %}
+                <i class="fas fa-ban"></i> This ticket was cancelled by Admin and has been fully refunded.
+                {% else %}
+                <i class="fas fa-ban"></i> This cancelled ticket cannot be printed or downloaded.
+                {% endif %}
+            </div>
+            <div style="width:100%; padding:1rem; background:var(--glass); border-radius:var(--radius-sm); margin-bottom:1rem">
+                <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+                    <div>
+                        <div class="label" style="opacity:0.9">Refund Amount</div>
+                        <div class="value" style="color:var(--green);font-size:1.2rem;font-weight:800">
+                            ₹{{ "%.2f"|format(refund_info.refund_amount|float) }}
+                        </div>
+                        <div style="margin-top:0.25rem;opacity:0.85;font-size:0.9rem">
+                            {{ refund_info.refund_reason }}
+                        </div>
+                    </div>
+                    <div style="min-width:210px">
+                        <div class="label" style="opacity:0.9">Deduction</div>
+                        <div class="value" style="color:var(--red);font-size:1.1rem;font-weight:800">
+                            ₹{{ "%.2f"|format(refund_info.deduction_amount|float) }}
+                        </div>
+                        {% if refund_info.hours_remaining is not none %}
+                        <div style="margin-top:0.25rem;opacity:0.85;font-size:0.9rem">
+                            Hours remaining at cancellation: <strong>{{ refund_info.hours_remaining }}</strong>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <button class="btn btn-outline" style="flex:1; opacity:0.5; cursor:not-allowed" disabled><i class="fas fa-print"></i> Print Ticket</button>
+            <button class="btn btn-outline" style="flex:1; opacity:0.5; cursor:not-allowed" disabled><i class="fas fa-download"></i> Download PDF</button>
+            {% else %}
+            <button class="btn btn-primary" style="flex:1" onclick="window.print()"><i class="fas fa-print"></i> Print Ticket</button>
+            <a href="{{ url_for('download_pdf', booking_id=booking.id) }}" class="btn btn-outline" style="flex:1">
+                <i class="fas fa-download"></i> Download PDF
+            </a>
+            {% endif %}
+        </div>
+
+        <div style="display:flex;gap:1rem;margin-top:1rem;flex-wrap:wrap">
+            <a href="{{ url_for('my_bookings') }}" class="btn btn-outline" style="flex:1"><i class="fas fa-list"></i> Back to My Bookings</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

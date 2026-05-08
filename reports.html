@@ -1,0 +1,221 @@
+{% extends 'base.html' %}
+{% block title %}Admin Reports{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:2rem">
+    <div class="admin-header">
+        <h1><i class="fas fa-chart-bar"></i> Admin Reports</h1>
+        <p style="color:var(--text-muted)"><a href="{{ url_for('admin_dashboard') }}">← Dashboard</a> | <a href="{{ url_for('admin_logout') }}" style="color:var(--red)">Logout</a></p>
+    </div>
+
+    <!-- Report Tabs -->
+    <div class="report-tabs">
+        <a href="{{ url_for('admin_reports', type='most_booked') }}" class="report-tab {{ 'active' if report_type=='most_booked' }}"><i class="fas fa-fire"></i> Most Booked</a>
+        <a href="{{ url_for('admin_reports', type='daily') }}" class="report-tab {{ 'active' if report_type=='daily' }}"><i class="fas fa-calendar-day"></i> Daily</a>
+        <a href="{{ url_for('admin_reports', type='revenue') }}" class="report-tab {{ 'active' if report_type=='revenue' }}"><i class="fas fa-rupee-sign"></i> Revenue</a>
+        <a href="{{ url_for('admin_reports', type='cancellations') }}" class="report-tab {{ 'active' if report_type=='cancellations' }}"><i class="fas fa-ban"></i> Cancellations</a>
+        <a href="{{ url_for('admin_reports', type='passenger_count') }}" class="report-tab {{ 'active' if report_type=='passenger_count' }}"><i class="fas fa-users"></i> Passengers</a>
+    </div>
+
+    <!-- MOST BOOKED TRAINS -->
+    {% if report_type == 'most_booked' %}
+    <div class="stats-grid" style="margin-bottom:1.5rem">
+        <div class="card stat-card"><div class="card-icon icon-blue"><i class="fas fa-train"></i></div><div><div class="stat-value">{{ summary.total_trains or 0 }}</div><div class="stat-label">Trains with Bookings</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-orange"><i class="fas fa-ticket-alt"></i></div><div><div class="stat-value">{{ summary.total_bookings or 0 }}</div><div class="stat-label">Total Bookings</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-green"><i class="fas fa-rupee-sign"></i></div><div><div class="stat-value">₹{{ "%.0f"|format(summary.total_revenue|float) }}</div><div class="stat-label">Total Revenue</div></div></div>
+    </div>
+
+    {% if data %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>#</th><th>Train</th><th>Route</th><th>Bookings</th><th>Passengers</th><th>Revenue</th></tr></thead>
+            <tbody>
+            {% for r in data %}
+            <tr>
+                <td style="color:var(--orange);font-weight:600">{{ loop.index }}</td>
+                <td>{{ r.train_name }}<br><small style="color:var(--text-muted)">#{{ r.train_number }}</small></td>
+                <td>{{ r.source }} → {{ r.destination }}</td>
+                <td><span style="font-weight:700;color:var(--accent)">{{ r.total_bookings }}</span></td>
+                <td>{{ r.total_passengers }}</td>
+                <td style="color:var(--green);font-weight:600">₹{{ "%.2f"|format(r.total_revenue|float) }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:3rem"><p style="color:var(--text-muted)">No booking data yet.</p></div>
+    {% endif %}
+
+    <!-- DAILY BOOKINGS -->
+    {% elif report_type == 'daily' %}
+    <form method="GET" action="{{ url_for('admin_reports') }}" class="report-filter">
+        <input type="hidden" name="type" value="daily">
+        <div class="form-group"><label>Select Date</label><input type="date" name="date" class="form-control" value="{{ request.args.get('date', '') }}"></div>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-search"></i> View</button>
+    </form>
+    <div class="stats-grid" style="margin-bottom:1.5rem">
+        <div class="card stat-card"><div class="card-icon icon-blue"><i class="fas fa-ticket-alt"></i></div><div><div class="stat-value">{{ summary.total_bookings or 0 }}</div><div class="stat-label">Total Bookings</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-green"><i class="fas fa-check-circle"></i></div><div><div class="stat-value">{{ summary.confirmed or 0 }}</div><div class="stat-label">Confirmed</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-red"><i class="fas fa-times-circle"></i></div><div><div class="stat-value">{{ summary.cancelled or 0 }}</div><div class="stat-label">Cancelled</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-orange"><i class="fas fa-rupee-sign"></i></div><div><div class="stat-value">₹{{ "%.0f"|format(summary.daily_revenue|float) }}</div><div class="stat-label">Revenue</div></div></div>
+    </div>
+
+    {% if data %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>PNR</th><th>User</th><th>Train</th><th>Class</th><th>Passengers</th><th>Fare</th><th>Status</th><th>Time</th></tr></thead>
+            <tbody>
+            {% for r in data %}
+            <tr>
+                <td style="font-weight:600;color:var(--orange)">{{ r.pnr }}</td>
+                <td>{{ r.user_name }}</td>
+                <td>{{ r.train_name }}<br><small style="color:var(--text-muted)">#{{ r.train_number }}</small></td>
+                <td>{{ r.class }}</td>
+                <td>{{ r.num_passengers }}</td>
+                <td>₹{{ "%.2f"|format(r.total_fare|float) }}</td>
+                <td><span class="status-badge status-{{ r.status|lower }}">{{ r.status }}</span></td>
+                <td style="font-size:.8rem;color:var(--text-muted)">{{ r.booking_time.strftime('%H:%M') if r.booking_time else '-' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:3rem"><p style="color:var(--text-muted)">No bookings for this date.</p></div>
+    {% endif %}
+
+    <!-- MONTHLY REVENUE -->
+    {% elif report_type == 'revenue' %}
+    <form method="GET" action="{{ url_for('admin_reports') }}" class="report-filter">
+        <input type="hidden" name="type" value="revenue">
+        <div class="form-group"><label>Year</label><input type="number" name="year" class="form-control" value="{{ request.args.get('year', '') }}" min="2024" max="2030"></div>
+        <div class="form-group"><label>Month</label><select name="month" class="form-control">
+            {% for m in range(1,13) %}
+            <option value="{{ m }}" {{ 'selected' if request.args.get('month','')|int == m }}>{{ ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m] }}</option>
+            {% endfor %}
+        </select></div>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-search"></i> View</button>
+    </form>
+    <div class="stats-grid" style="margin-bottom:1.5rem">
+        <div class="card stat-card"><div class="card-icon icon-blue"><i class="fas fa-ticket-alt"></i></div><div><div class="stat-value">{{ summary.total_bookings or summary.confirmed_bookings or 0 }}</div><div class="stat-label">Total Bookings</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-green"><i class="fas fa-rupee-sign"></i></div><div><div class="stat-value">₹{{ "%.0f"|format(summary.total_revenue|float) }}</div><div class="stat-label">Revenue</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-orange"><i class="fas fa-calculator"></i></div><div><div class="stat-value">₹{{ "%.0f"|format(summary.avg_fare|float) }}</div><div class="stat-label">Avg Fare</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-blue"><i class="fas fa-users"></i></div><div><div class="stat-value">{{ summary.total_passengers or 0 }}</div><div class="stat-label">Passengers</div></div></div>
+    </div>
+
+    {% if data %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Class</th><th>Bookings</th><th>Passengers</th><th>Revenue</th><th>Avg Fare</th></tr></thead>
+            <tbody>
+            {% for r in data %}
+            <tr>
+                <td style="font-weight:600">{{ r.class }}</td>
+                <td>{{ r.booking_count }}</td>
+                <td>{{ r.passenger_count }}</td>
+                <td style="color:var(--green);font-weight:600">₹{{ "%.2f"|format(r.revenue|float) }}</td>
+                <td>₹{{ "%.2f"|format(r.avg_fare|float) }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:3rem"><p style="color:var(--text-muted)">No revenue data for this period.</p></div>
+    {% endif %}
+
+    <!-- CANCELLATIONS -->
+    {% elif report_type == 'cancellations' %}
+    <form method="GET" action="{{ url_for('admin_reports') }}" class="report-filter">
+        <input type="hidden" name="type" value="cancellations">
+        <div class="form-group"><label>From</label><input type="date" name="start" class="form-control" value="{{ request.args.get('start', '') }}"></div>
+        <div class="form-group"><label>To</label><input type="date" name="end" class="form-control" value="{{ request.args.get('end', '') }}"></div>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-search"></i> View</button>
+    </form>
+    <div class="stats-grid" style="margin-bottom:1.5rem">
+        <div class="card stat-card"><div class="card-icon icon-red"><i class="fas fa-ban"></i></div><div><div class="stat-value">{{ summary.total_cancelled or 0 }}</div><div class="stat-label">Cancellations</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-orange"><i class="fas fa-undo"></i></div><div><div class="stat-value">₹{{ "%.0f"|format(summary.refund_total|float) }}</div><div class="stat-label">Total Refunds</div></div></div>
+    </div>
+
+    {% if data %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>PNR</th><th>User</th><th>Train</th><th>Class</th><th>Refund</th><th>Booked</th><th>Cancelled</th></tr></thead>
+            <tbody>
+            {% for r in data %}
+            <tr>
+                <td style="font-weight:600;color:var(--red)">{{ r.pnr }}</td>
+                <td>{{ r.user_name }}</td>
+                <td>{{ r.train_name }}</td>
+                <td>{{ r.class }}</td>
+                <td style="color:var(--orange)">₹{{ "%.2f"|format(r.total_fare|float) }}</td>
+                <td style="font-size:.8rem;color:var(--text-muted)">{{ r.booking_date.strftime('%d %b %Y') if r.booking_date else '-' }}</td>
+                <td style="font-size:.8rem;color:var(--text-muted)">{{ r.cancellation_date.strftime('%d %b %Y %H:%M') if r.cancellation_date else '-' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:3rem"><p style="color:var(--text-muted)">No cancellations found.</p></div>
+    {% endif %}
+
+    <!-- PASSENGER COUNT -->
+    {% elif report_type == 'passenger_count' %}
+    <div class="stats-grid" style="margin-bottom:1.5rem">
+        <div class="card stat-card"><div class="card-icon icon-blue"><i class="fas fa-users"></i></div><div><div class="stat-value">{{ summary.grand_total_passengers or 0 }}</div><div class="stat-label">Total Passengers</div></div></div>
+        <div class="card stat-card"><div class="card-icon icon-orange"><i class="fas fa-train"></i></div><div><div class="stat-value">{{ summary.total_trains or 0 }}</div><div class="stat-label">Total Trains</div></div></div>
+    </div>
+
+    {% if data %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Train</th><th>Route</th><th>Passengers</th><th>Confirmed</th><th>Cancelled</th><th>Cancel Rate</th></tr></thead>
+            <tbody>
+            {% for r in data %}
+            <tr>
+                <td>{{ r.train_name }}<br><small style="color:var(--text-muted)">#{{ r.train_number }}</small></td>
+                <td>{{ r.source }} → {{ r.destination }}</td>
+                <td style="font-weight:700;color:var(--accent)">{{ r.total_passengers }}</td>
+                <td style="color:var(--green)">{{ r.confirmed_bookings }}</td>
+                <td style="color:var(--red)">{{ r.cancelled_bookings }}</td>
+                <td>{{ r.cancellation_rate }}%</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:3rem"><p style="color:var(--text-muted)">No passenger data.</p></div>
+    {% endif %}
+    {% endif %}
+
+    <!-- AUDIT LOG SECTION -->
+    <div class="card" style="margin-top:2rem">
+        <div class="card-header"><i class="fas fa-history"></i><h3>Booking Audit Log</h3></div>
+
+        {% if audit_log %}
+        <div class="table-wrapper">
+            <table>
+                <thead><tr><th>Booking ID</th><th>PNR</th><th>Old Status</th><th>New Status</th><th>Changed By</th><th>Reason</th><th>Time</th></tr></thead>
+                <tbody>
+                {% for a in audit_log %}
+                <tr>
+                    <td>{{ a.booking_id }}</td>
+                    <td style="color:var(--orange);font-weight:600">{{ a.pnr }}</td>
+                    <td>{{ a.old_status or '—' }}</td>
+                    <td><span class="status-badge status-{{ (a.new_status or 'pending')|lower }}">{{ a.new_status }}</span></td>
+                    <td>{{ a.changed_by }}</td>
+                    <td style="font-size:.8rem;color:var(--text-muted)">{{ a.change_reason }}</td>
+                    <td style="font-size:.8rem;color:var(--text-muted)">{{ a.created_at.strftime('%d %b %H:%M') if a.created_at else '-' }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p style="text-align:center;padding:1.5rem;color:var(--text-muted)">No audit records yet. Book or cancel a ticket to see trigger-generated logs.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

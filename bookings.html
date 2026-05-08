@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}All Bookings{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:2rem">
+    <div class="admin-header">
+        <h1><i class="fas fa-list"></i> All Bookings</h1>
+        <p style="color:var(--text-muted)"><a href="{{ url_for('admin_dashboard') }}">← Dashboard</a> | <a href="{{ url_for('admin_logout') }}" style="color:var(--red)">Logout</a></p>
+    </div>
+    {% if bookings %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>PNR</th><th>User</th><th>Train</th><th>Route</th><th>Date</th><th>Class</th><th>Passengers</th><th>Fare</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for b in bookings %}
+            <tr>
+                <td style="font-weight:600;color:var(--orange)">{{ b.pnr }}</td>
+                <td>{{ b.user_name }}<br><small style="color:var(--text-muted)">{{ b.email }}</small></td>
+                <td>{{ b.train_name }}<br><small style="color:var(--text-muted)">#{{ b.train_number }}</small></td>
+                <td>{{ b.source }} → {{ b.destination }}</td>
+                <td>{{ b.journey_date.strftime('%d %b %Y') }}</td>
+                <td>{{ b.class }}</td>
+                <td>{{ b.num_passengers }}</td>
+                <td>₹{{ "%.2f"|format(b.total_fare|float) }}</td>
+                <td><span class="status-badge status-{{ b.status|lower }}">{{ b.status }}</span></td>
+                <td>
+                    {% if b.status == 'Confirmed' %}
+                    <button type="button" class="btn btn-danger btn-sm" id="admin-cancel-btn-{{ b.id }}" onclick="confirmAdminCancellation({{ b.id }}, '{{ b.pnr }}')">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    {% elif b.status == 'Cancelled' %}
+                    <button type="button" class="btn btn-outline btn-sm" style="opacity:0.5; cursor:not-allowed" disabled>
+                        <i class="fas fa-ban"></i> Booking already cancelled
+                    </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card" style="text-align:center;padding:3rem"><p style="color:var(--text-muted)">No bookings found.</p></div>
+    {% endif %}
+</div>
+</div>
+
+<!-- Admin Cancellation Modal -->
+<div class="custom-modal-backdrop" id="admin-cancel-modal">
+    <div class="custom-modal">
+        <div class="custom-modal-header" style="background: rgba(249, 115, 22, 0.1);">
+            <i class="fas fa-exclamation-triangle" style="color: var(--orange);"></i>
+            <h3>Admin Cancel Booking</h3>
+        </div>
+        <div class="custom-modal-body">
+            <div class="custom-modal-row"><span class="custom-modal-label">PNR Number</span><span class="custom-modal-value" id="am-pnr" style="color:var(--orange);letter-spacing:1px;font-weight:700"></span></div>
+            <div class="custom-modal-row"><span class="custom-modal-label">User Name</span><span class="custom-modal-value" id="am-user"></span></div>
+            <div class="custom-modal-row"><span class="custom-modal-label">Train</span><span class="custom-modal-value" id="am-train"></span></div>
+            <div class="custom-modal-row"><span class="custom-modal-label">Class</span><span class="custom-modal-value" id="am-class"></span></div>
+            
+            <div class="custom-modal-passengers">
+                <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.5rem"><i class="fas fa-users"></i> Passengers & Seats</div>
+                <ul id="am-passengers"></ul>
+            </div>
+
+            <div style="margin-top:1.5rem; border-top:1px dashed var(--glass-border); padding-top:1rem">
+                <div class="custom-modal-row"><span class="custom-modal-label">Payment Status</span><span class="custom-modal-value" id="am-payment" style="color:var(--green)"></span></div>
+                <div class="custom-modal-row"><span class="custom-modal-label">Current Status</span><span class="custom-modal-value" id="am-status" style="color:var(--green)"></span></div>
+                <div class="custom-modal-row"><span class="custom-modal-label">Ticket Fare</span><span class="custom-modal-value">₹<span id="am-total"></span></span></div>
+                <div class="custom-modal-row" style="font-size:1.1rem; margin-top:0.5rem">
+                    <span class="custom-modal-label" style="color:var(--text);font-weight:600">Full 100% Refund</span>
+                    <span class="custom-modal-value" style="color:var(--green);font-size:1.3rem">₹<span id="am-refund"></span></span>
+                </div>
+            </div>
+            
+            <p style="text-align:center;color:var(--text-muted);margin-top:1.5rem;font-size:0.9rem">Are you sure you want to cancel this booking?</p>
+        </div>
+        <div class="custom-modal-footer">
+            <button class="custom-modal-btn btn-cancel-keep" onclick="closeAdminCancelModal()">Keep Booking</button>
+            <button class="custom-modal-btn btn-cancel-confirm" id="am-confirm-btn" style="background:var(--orange)" onclick="executeAdminCancellation()"><i class="fas fa-user-shield"></i> Confirm Admin Cancellation</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let activeAdminCancelBookingId = null;
+
+function confirmAdminCancellation(bookingId, pnr) {
+    const btn = document.getElementById('admin-cancel-btn-' + bookingId);
+    const originalText = btn.innerHTML;
+    
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Please wait...';
+    btn.disabled = true;
+
+    fetch('/api/admin/calculate-refund/' + bookingId)
+        .then(r => r.json())
+        .then(data => {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+            
+            activeAdminCancelBookingId = bookingId;
+            document.getElementById('am-pnr').textContent = pnr;
+            document.getElementById('am-user').textContent = data.user_name;
+            document.getElementById('am-train').textContent = `${data.train_name} (#${data.train_number})`;
+            document.getElementById('am-class').textContent = data.class;
+            document.getElementById('am-payment').textContent = data.payment_status;
+            document.getElementById('am-status').textContent = data.status;
+            document.getElementById('am-total').textContent = data.total_fare.toFixed(2);
+            document.getElementById('am-refund').textContent = data.refund_amount.toFixed(2);
+            
+            const passUl = document.getElementById('am-passengers');
+            passUl.innerHTML = '';
+            data.passengers.forEach(p => {
+                passUl.innerHTML += `<li><span>${p.name}</span><span><span style="color:var(--accent)">${p.bogey_number}</span> - <span style="color:var(--orange)">${p.seat_number}</span></span></li>`;
+            });
+
+            document.getElementById('admin-cancel-modal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        })
+        .catch(err => {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+            alert('Error fetching details. Please try again.');
+        });
+}
+
+function closeAdminCancelModal() {
+    document.getElementById('admin-cancel-modal').classList.remove('active');
+    document.body.style.overflow = '';
+    activeAdminCancelBookingId = null;
+}
+
+function executeAdminCancellation() {
+    if (!activeAdminCancelBookingId) return;
+    
+    const confirmBtn = document.getElementById('am-confirm-btn');
+    confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Canceling...';
+    confirmBtn.disabled = true;
+    document.querySelector('#admin-cancel-modal .btn-cancel-keep').disabled = true;
+    
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/admin/cancel/' + activeAdminCancelBookingId;
+    document.body.appendChild(form);
+    form.submit();
+}
+</script>
+{% endblock %}

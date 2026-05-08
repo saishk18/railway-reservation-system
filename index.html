@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<!-- Hero -->
+<section class="hero">
+    <div class="hero-content">
+        <div class="hero-badge"><i class="fas fa-shield-alt"></i> Trusted by 10M+ Travelers</div>
+        <h1>Book Train Tickets<br>With Confidence</h1>
+        <p>Search, compare, and book train tickets instantly. Your journey starts here with RailWay Pro — fast, reliable, and secure.</p>
+        <div class="hero-buttons">
+            <a href="{{ url_for('search') }}" class="btn btn-primary"><i class="fas fa-search"></i> Search Trains</a>
+            <a href="{{ url_for('register') }}" class="btn btn-outline"><i class="fas fa-user-plus"></i> Create Account</a>
+        </div>
+    </div>
+</section>
+
+<!-- Features -->
+<section class="features">
+    <h2>Why Choose RailWay Pro?</h2>
+    <p class="subtitle">Everything you need for a seamless train booking experience</p>
+    <div class="features-grid">
+        <div class="card feature-card">
+            <div class="card-icon icon-blue"><i class="fas fa-search"></i></div>
+            <h3>Smart Search</h3>
+            <p>Find trains by source and destination with real-time seat availability</p>
+        </div>
+        <div class="card feature-card">
+            <div class="card-icon icon-orange"><i class="fas fa-ticket-alt"></i></div>
+            <h3>Instant Booking</h3>
+            <p>Book tickets in seconds with automatic fare calculation and PNR generation</p>
+        </div>
+        <div class="card feature-card">
+            <div class="card-icon icon-green"><i class="fas fa-shield-alt"></i></div>
+            <h3>Secure Payments</h3>
+            <p>Safe and reliable payment processing for all your bookings</p>
+        </div>
+        <div class="card feature-card">
+            <div class="card-icon icon-red"><i class="fas fa-undo"></i></div>
+            <h3>Easy Cancellation</h3>
+            <p>Cancel tickets with instant refund processing and seat release</p>
+        </div>
+    </div>
+</section>
+
+<!-- Setup Banner -->
+<section class="container" style="text-align:center;padding:3rem 2rem">
+    <div class="card" style="padding:2rem">
+        <h3 style="margin-bottom:1rem"><i class="fas fa-database" style="color:var(--accent)"></i> First Time Setup</h3>
+        <p style="color:var(--text-muted);margin-bottom:1.5rem">Initialize the database with sample trains and admin account</p>
+        <a href="{{ url_for('setup_db') }}" class="btn btn-orange"><i class="fas fa-cog"></i> Initialize Database</a>
+    </div>
+</section>
+{% endblock %}
